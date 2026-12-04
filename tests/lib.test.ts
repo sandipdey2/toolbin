@@ -23,13 +23,13 @@ describe('catalog', () => {
     }
   });
   it('builds GitHub Pages subpath hrefs and absolute URLs', () => {
-    expect(BASE_PATH).toBe('/kitbox');
+    expect(BASE_PATH).toBe('/toolbin');
     expect(toolPath('json-formatter')).toBe('/tools/json-formatter/');
-    expect(toolUrl('json-formatter')).toBe('/kitbox/tools/json-formatter/');
-    expect(hrefPath('/')).toBe('/kitbox/');
-    expect(hrefPath('/#tools')).toBe('/kitbox/#tools');
-    expect(absUrl('/')).toBe('https://sandipdey2.github.io/kitbox/');
-    expect(absUrl(toolPath('json-formatter'))).toBe('https://sandipdey2.github.io/kitbox/tools/json-formatter/');
+    expect(toolUrl('json-formatter')).toBe('/toolbin/tools/json-formatter/');
+    expect(hrefPath('/')).toBe('/toolbin/');
+    expect(hrefPath('/#tools')).toBe('/toolbin/#tools');
+    expect(absUrl('/')).toBe('https://sandipdey2.github.io/toolbin/');
+    expect(absUrl(toolPath('json-formatter'))).toBe('https://sandipdey2.github.io/toolbin/tools/json-formatter/');
   });
 });
 

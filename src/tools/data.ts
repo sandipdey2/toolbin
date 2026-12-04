@@ -5,7 +5,7 @@ function attachFileDrop(ta: HTMLTextAreaElement, accept: string, label: string) 
   return dropZone({ accept, label, hint: 'Or paste into the box below', onFiles: async (f) => { ta.value = await f[0].text(); ta.dispatchEvent(new Event('input')); } });
 }
 
-const SAMPLE_JSON = '{"name":"Kitbox","private":true,"tools":["pdf","image","json"],"meta":{"version":1,"offline":true}}';
+const SAMPLE_JSON = '{"name":"Toolbin","private":true,"tools":["pdf","image","json"],"meta":{"version":1,"offline":true}}';
 
 export function jsonFormatter(root: HTMLElement) {
   const input = textarea('Paste JSON here…', 14);

@@ -6,16 +6,16 @@
  * Vite `base` must be `${BASE_PATH}/`. In-page links use hrefPath();
  * canonical / sitemap / OG URLs use absUrl() against BRAND.url.
  */
-export const BASE_PATH = '/kitbox' as const;
+export const BASE_PATH = '/toolbin' as const;
 
 export const BRAND = {
-  name: 'Kitbox',
+  name: 'Toolbin',
   tagline: 'Everyday file & text tools that never leave your browser',
   /** Public site URL (no trailing slash). Canonical links and sitemap.xml are built from this. */
-  url: 'https://sandipdey2.github.io/kitbox',
+  url: 'https://sandipdey2.github.io/toolbin',
   /** Short description used on the home page and in default meta tags. */
   description:
-    'Kitbox is a free collection of private, browser-only tools for images, PDFs, data, text and developers. Files are processed on your device and never uploaded.',
+    'Toolbin is a free collection of private, browser-only tools for images, PDFs, data, text and developers. Files are processed on your device and never uploaded.',
 } as const;
 
 export const FEATURES = {
@@ -38,13 +38,13 @@ export function sitePath(path = '/'): string {
   return path.startsWith('/') ? path : `/${path}`;
 }
 
-/** In-page href including the GitHub Pages base, e.g. '/kitbox/' or '/kitbox/tools/json-formatter/'. */
+/** In-page href including the GitHub Pages base, e.g. '/toolbin/' or '/toolbin/tools/json-formatter/'. */
 export function hrefPath(path = '/'): string {
   const p = sitePath(path);
   return p === '/' ? `${BASE_PATH}/` : `${BASE_PATH}${p}`;
 }
 
-/** Absolute public URL, e.g. 'https://sandipdey2.github.io/kitbox/tools/json-formatter/'. */
+/** Absolute public URL, e.g. 'https://sandipdey2.github.io/toolbin/tools/json-formatter/'. */
 export function absUrl(path = '/'): string {
   const p = sitePath(path);
   return p === '/' ? `${BRAND.url}/` : `${BRAND.url}${p}`;

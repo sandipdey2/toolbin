@@ -87,14 +87,14 @@ try {
   // sitemap / robots
   const sm = await (await page.request.get(base + '/sitemap.xml')).text();
   check('sitemap.xml lists home + all tools', (sm.match(/<loc>/g) ?? []).length === TOOLS.length + 1);
-  check('sitemap.xml uses the GitHub Pages origin', sm.includes('https://sandipdey2.github.io/kitbox/tools/'));
+  check('sitemap.xml uses the GitHub Pages origin', sm.includes('https://sandipdey2.github.io/toolbin/tools/'));
   const rb = await (await page.request.get(base + '/robots.txt')).text();
-  check('robots.txt references sitemap', rb.includes('Sitemap: https://sandipdey2.github.io/kitbox/sitemap.xml'));
+  check('robots.txt references sitemap', rb.includes('Sitemap: https://sandipdey2.github.io/toolbin/sitemap.xml'));
   const assetOk = await page.evaluate((prefix) => {
     const nodes = [...document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[rel="stylesheet"]')];
     return nodes.length > 0 && nodes.every((n) => ((n as HTMLScriptElement).src || (n as HTMLLinkElement).href).includes(prefix));
   }, BASE_PATH);
-  check('CSS/JS assets are served under the /kitbox/ base', assetOk);
+  check('CSS/JS assets are served under the /toolbin/ base', assetOk);
 
   // ---- Functional checks ----
   // JSON formatter

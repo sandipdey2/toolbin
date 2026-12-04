@@ -16,7 +16,7 @@ function pageInputs(): Record<string, string> {
 }
 
 const generate: Plugin = {
-  name: 'kitbox-generate-pages',
+  name: 'toolbin-generate-pages',
   async buildStart() {
     const { execSync } = await import('node:child_process');
     execSync('tsx scripts/generate-pages.ts', { stdio: 'inherit' });
@@ -24,7 +24,7 @@ const generate: Plugin = {
 };
 
 export default defineConfig({
-  base: '/kitbox/',
+  base: '/toolbin/',
   plugins: [generate],
   build: { rollupOptions: { input: pageInputs() } },
 });
