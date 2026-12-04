@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sandipdey2.github.io/kitbox/sitemap.xml
+Sitemap: https://sandipdey2.github.io/toolbin/sitemap.xml
