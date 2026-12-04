@@ -1,7 +1,9 @@
-/* Simple offline cache: cache-first for same-origin GET requests, with network fallback and update. */
-const CACHE = 'kitbox-v1';
+/* Simple offline cache: cache-first for same-origin GET requests, with network fallback and update.
+   Scope is the GitHub Pages project path (e.g. /kitbox/), derived from this script's location. */
+const CACHE = 'kitbox-v2';
+const BASE = self.location.pathname.replace(/sw\.js$/, '');
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([BASE])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

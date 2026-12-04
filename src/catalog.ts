@@ -1,5 +1,5 @@
 /** Tool & category metadata (no DOM code here, so Node scripts can import it). */
-import { BRAND } from './config';
+import { BRAND, hrefPath } from './config';
 
 export type CategoryId =
   | 'images'
@@ -495,6 +495,12 @@ export function toolsInCategory(id: CategoryId): ToolMeta[] {
   return TOOLS.filter((t) => t.category === id);
 }
 
-export function toolUrl(slug: string): string {
+/** Site path without the Pages prefix, used for canonical URLs and the sitemap. */
+export function toolPath(slug: string): string {
   return `/tools/${slug}/`;
+}
+
+/** In-page href, including the GitHub Pages base path. */
+export function toolUrl(slug: string): string {
+  return hrefPath(toolPath(slug));
 }

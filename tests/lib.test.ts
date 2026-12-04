@@ -9,7 +9,8 @@ import { compoundInterest } from '../src/lib/finance';
 import { generatePassword, generatePassphrase } from '../src/lib/password';
 import { parsePageRanges, zipStore } from '../src/lib/pdf';
 import { searchTools, suggestToolsForFile } from '../src/search';
-import { TOOLS } from '../src/catalog';
+import { TOOLS, toolUrl, toolPath } from '../src/catalog';
+import { BASE_PATH, hrefPath, absUrl } from '../src/config';
 import { TOOL_LOADERS } from '../src/tools';
 
 describe('catalog', () => {
@@ -20,6 +21,15 @@ describe('catalog', () => {
       expect(TOOL_LOADERS[t.slug], t.slug).toBeTypeOf('function');
       expect(t.howTo.length).toBeGreaterThan(1);
     }
+  });
+  it('builds GitHub Pages subpath hrefs and absolute URLs', () => {
+    expect(BASE_PATH).toBe('/kitbox');
+    expect(toolPath('json-formatter')).toBe('/tools/json-formatter/');
+    expect(toolUrl('json-formatter')).toBe('/kitbox/tools/json-formatter/');
+    expect(hrefPath('/')).toBe('/kitbox/');
+    expect(hrefPath('/#tools')).toBe('/kitbox/#tools');
+    expect(absUrl('/')).toBe('https://sandipdey2.github.io/kitbox/');
+    expect(absUrl(toolPath('json-formatter'))).toBe('https://sandipdey2.github.io/kitbox/tools/json-formatter/');
   });
 });
 

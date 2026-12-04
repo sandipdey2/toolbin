@@ -1,12 +1,18 @@
 /**
  * Site-wide configuration. Change the brand in ONE place: BRAND.name.
  * Everything (logo text, titles, meta tags, footer, sitemap) reads from here.
+ *
+ * BASE_PATH is the GitHub Pages project prefix (no trailing slash).
+ * Vite `base` must be `${BASE_PATH}/`. In-page links use hrefPath();
+ * canonical / sitemap / OG URLs use absUrl() against BRAND.url.
  */
+export const BASE_PATH = '/kitbox' as const;
+
 export const BRAND = {
   name: 'Kitbox',
   tagline: 'Everyday file & text tools that never leave your browser',
-  /** Public site URL, used for canonical links and sitemap.xml. Update once a domain is chosen. */
-  url: 'https://kitbox.example',
+  /** Public site URL (no trailing slash). Canonical links and sitemap.xml are built from this. */
+  url: 'https://sandipdey2.github.io/kitbox',
   /** Short description used on the home page and in default meta tags. */
   description:
     'Kitbox is a free collection of private, browser-only tools for images, PDFs, data, text and developers. Files are processed on your device and never uploaded.',
@@ -26,3 +32,20 @@ export const MONETIZATION = {
   affiliateDisclosure:
     'Placeholder: partner recommendations will appear here. Sponsored links will be clearly disclosed.',
 } as const;
+
+/** Site-relative path starting with /, e.g. '/' or '/tools/json-formatter/'. */
+export function sitePath(path = '/'): string {
+  return path.startsWith('/') ? path : `/${path}`;
+}
+
+/** In-page href including the GitHub Pages base, e.g. '/kitbox/' or '/kitbox/tools/json-formatter/'. */
+export function hrefPath(path = '/'): string {
+  const p = sitePath(path);
+  return p === '/' ? `${BASE_PATH}/` : `${BASE_PATH}${p}`;
+}
+
+/** Absolute public URL, e.g. 'https://sandipdey2.github.io/kitbox/tools/json-formatter/'. */
+export function absUrl(path = '/'): string {
+  const p = sitePath(path);
+  return p === '/' ? `${BRAND.url}/` : `${BRAND.url}${p}`;
+}

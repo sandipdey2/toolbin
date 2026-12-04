@@ -1,6 +1,6 @@
 /** Build-time HTML generation: pre-rendered home + one static page per tool (good for SEO) + sitemap/robots. */
-import { BRAND, FEATURES, MONETIZATION } from '../src/config';
-import { CATEGORIES, TOOLS, categoryById, toolsInCategory, toolUrl, type ToolMeta, type CategoryId } from '../src/catalog';
+import { BRAND, FEATURES, MONETIZATION, hrefPath, absUrl } from '../src/config';
+import { CATEGORIES, TOOLS, categoryById, toolsInCategory, toolUrl, toolPath, type ToolMeta, type CategoryId } from '../src/catalog';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -19,14 +19,14 @@ function header() {
   return `<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="container header-inner">
-    <a class="logo" href="/" aria-label="${esc(BRAND.name)} home"><span class="logo-mark">${LOGO_SVG}</span>${esc(BRAND.name)}</a>
+    <a class="logo" href="${hrefPath("/")}" aria-label="${esc(BRAND.name)} home"><span class="logo-mark">${LOGO_SVG}</span>${esc(BRAND.name)}</a>
     <button class="icon-btn nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" aria-label="Menu">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
     <nav class="main-nav" id="main-nav" aria-label="Main">
-      <a href="/#tools">All tools</a>
-      <a href="/#categories">Categories</a>
-      <a href="/#privacy">Privacy</a>
+      <a href="${hrefPath("/#tools")}">All tools</a>
+      <a href="${hrefPath("/#categories")}">Categories</a>
+      <a href="${hrefPath("/#privacy")}">Privacy</a>
     </nav>
     <div class="header-spacer"></div>
     ${searchBox('header-search')}
@@ -43,9 +43,9 @@ function footer() {
   <div class="container footer-grid">
     <div><strong>${esc(BRAND.name)}</strong> · ${TOOLS.length} free tools that run in your browser. No uploads, no account.</div>
     <div class="footer-links">
-      <a href="/#tools">All tools</a>
-      <a href="/#privacy">Privacy</a>
-      <a href="/sitemap.xml">Sitemap</a>
+      <a href="${hrefPath("/#tools")}">All tools</a>
+      <a href="${hrefPath("/#privacy")}">Privacy</a>
+      <a href="${hrefPath("/sitemap.xml")}">Sitemap</a>
     </div>
   </div>
 </footer>`;
@@ -83,7 +83,7 @@ function affiliateBox(cat: CategoryId) {
 interface PageOpts { title: string; description: string; path: string; body: string; page: 'home' | 'tool' | 'other'; jsonLd?: object }
 
 export function layout(o: PageOpts) {
-  const canonical = BRAND.url.replace(/\/$/, '') + o.path;
+  const canonical = absUrl(o.path);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -99,7 +99,7 @@ export function layout(o: PageOpts) {
   <meta property="og:site_name" content="${esc(BRAND.name)}">
   <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#5b4bff">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="${hrefPath("/favicon.svg")}" type="image/svg+xml">
   <script>
     (function(){try{var t=localStorage.getItem('theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){}})();
   </script>
@@ -145,7 +145,7 @@ export function homePage() {
   <div class="container">
     <div class="section-head"><h2>Browse by category</h2></div>
     <div class="cat-grid">
-      ${CATEGORIES.map((c) => `<a class="cat-card" href="/#cat-${c.id}" style="--hue:${c.hue}"><span class="cat-icon">${c.icon}</span><strong>${esc(c.name)}</strong><span class="muted small">${esc(c.blurb)}</span><span class="count">${toolsInCategory(c.id).length} tools</span></a>`).join('\n      ')}
+      ${CATEGORIES.map((c) => `<a class="cat-card" href="${hrefPath(`/#cat-${c.id}`)}" style="--hue:${c.hue}"><span class="cat-icon">${c.icon}</span><strong>${esc(c.name)}</strong><span class="muted small">${esc(c.blurb)}</span><span class="count">${toolsInCategory(c.id).length} tools</span></a>`).join('\n      ')}
     </div>
   </div>
 </section>
@@ -188,7 +188,7 @@ ${FEATURES.showAdSlots ? `<div class="container">${adSlot('banner')}</div>` : ''
     path: '/',
     body,
     page: 'home',
-    jsonLd: { '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND.name, url: BRAND.url },
+    jsonLd: { '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND.name, url: absUrl('/') },
   });
 }
 
@@ -202,7 +202,7 @@ export function toolPage(t: ToolMeta) {
   ];
   const body = `
 <div class="container">
-  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/#cat-${c.id}">${esc(c.name)}</a><span aria-hidden="true">/</span><span aria-current="page">${esc(t.name)}</span></nav>
+  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${hrefPath("/")}">Home</a><span aria-hidden="true">/</span><a href="${hrefPath(`/#cat-${c.id}`)}">${esc(c.name)}</a><span aria-hidden="true">/</span><span aria-current="page">${esc(t.name)}</span></nav>
   <div class="tool-header" style="--hue:${c.hue}">
     <span class="eyebrow">${esc(c.name)}</span>
     <h1>${esc(t.name)}</h1>
@@ -233,7 +233,7 @@ export function toolPage(t: ToolMeta) {
   return layout({
     title: `${t.name} — Free & Private | ${BRAND.name}`,
     description: t.description,
-    path: toolUrl(t.slug),
+    path: toolPath(t.slug),
     body,
     page: 'tool',
     jsonLd: {
@@ -244,7 +244,7 @@ export function toolPage(t: ToolMeta) {
       applicationCategory: 'UtilitiesApplication',
       operatingSystem: 'Any (web browser)',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      url: BRAND.url.replace(/\/$/, '') + toolUrl(t.slug),
+      url: absUrl(toolPath(t.slug)),
     },
   });
 }
@@ -255,21 +255,21 @@ export function notFoundPage() {
     description: 'The page you were looking for does not exist.',
     path: '/404.html',
     page: 'other',
-    body: `<div class="container section" style="text-align:center"><h1>Page not found</h1><p class="lead">That page doesn't exist. <a href="/">Go back to all tools</a>.</p></div>`,
+    body: `<div class="container section" style="text-align:center"><h1>Page not found</h1><p class="lead">That page doesn't exist. <a href="${hrefPath("/")}">Go back to all tools</a>.</p></div>`,
   });
 }
 
 export function sitemap() {
-  const base = BRAND.url.replace(/\/$/, '');
   const today = new Date().toISOString().slice(0, 10);
-  const urls = ['/', ...TOOLS.map((t) => toolUrl(t.slug))];
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${base}${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}
-</urlset>
-`;
+  const urls = ['/', ...TOOLS.map((t) => toolPath(t.slug))];
+  const rows = urls.map((u) => `  <url><loc>${absUrl(u)}</loc><lastmod>${today}</lastmod></url>`).join('\n');
+  return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', rows, '</urlset>', ''].join('\n');
 }
 
 export function robots() {
-  return `User-agent: *\nAllow: /\n\nSitemap: ${BRAND.url.replace(/\/$/, '')}/sitemap.xml\n`;
+  return `User-agent: *
+Allow: /
+
+Sitemap: ${absUrl("/sitemap.xml")}
+`;
 }

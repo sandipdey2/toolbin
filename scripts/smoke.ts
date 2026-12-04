@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { TOOLS } from '../src/catalog';
+import { BASE_PATH } from '../src/config';
 
 const SHOTS = resolve('screenshots-preview');
 const FIX = resolve('.smoke-fixtures');
@@ -29,12 +30,13 @@ function watch(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
-  page.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('/missing-page')) errors.push(`http ${r.status()}: ${r.url()}`); });
+  page.on('response', (r) => { if (r.status() >= 400 && new URL(r.url()).pathname.startsWith(BASE_PATH) && !r.url().endsWith('/missing-page')) errors.push(`http ${r.status()}: ${r.url()}`); });
   return errors;
 }
 
 const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'silent' });
-const base = 'http://localhost:4179';
+const origin = 'http://localhost:4179';
+const base = origin + BASE_PATH;
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 try {
   await makeFixtures();
@@ -85,8 +87,14 @@ try {
   // sitemap / robots
   const sm = await (await page.request.get(base + '/sitemap.xml')).text();
   check('sitemap.xml lists home + all tools', (sm.match(/<loc>/g) ?? []).length === TOOLS.length + 1);
+  check('sitemap.xml uses the GitHub Pages origin', sm.includes('https://sandipdey2.github.io/kitbox/tools/'));
   const rb = await (await page.request.get(base + '/robots.txt')).text();
-  check('robots.txt references sitemap', rb.includes('Sitemap:'));
+  check('robots.txt references sitemap', rb.includes('Sitemap: https://sandipdey2.github.io/kitbox/sitemap.xml'));
+  const assetOk = await page.evaluate((prefix) => {
+    const nodes = [...document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[rel="stylesheet"]')];
+    return nodes.length > 0 && nodes.every((n) => ((n as HTMLScriptElement).src || (n as HTMLLinkElement).href).includes(prefix));
+  }, BASE_PATH);
+  check('CSS/JS assets are served under the /kitbox/ base', assetOk);
 
   // ---- Functional checks ----
   // JSON formatter

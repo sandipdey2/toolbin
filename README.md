@@ -4,7 +4,10 @@ Kitbox is a static website of free online tools (images, PDF, data, developer, t
 Every tool runs **locally in the browser**: no uploads, no account, no server-side processing.
 
 > **Brand:** the name lives in one place, `BRAND.name` in [`src/config.ts`](src/config.ts). Change it there and rebuild;
-> the logo text, page titles, meta tags, footer and sitemap all read from it. Set `BRAND.url` to the real domain before launch.
+> the logo text, page titles, meta tags, footer and sitemap all read from it.
+>
+> The site is published at [https://sandipdey2.github.io/kitbox/](https://sandipdey2.github.io/kitbox/).
+> `BRAND.url` and `BASE_PATH` (`/kitbox`) must stay in sync with the Vite `base` option so asset paths, the sitemap and the service worker work under that subpath.
 
 ## Stack
 
@@ -17,7 +20,7 @@ Every tool runs **locally in the browser**: no uploads, no account, no server-si
 
 ```bash
 npm install
-npm run dev        # generates pages, starts dev server (http://localhost:5173)
+npm run dev        # generates pages, starts dev server (http://localhost:5173/kitbox/)
 npm run build      # generates pages, type-checks, builds to dist/
 npm run preview    # serve dist/ locally
 npm test           # unit tests (vitest) for the pure functions

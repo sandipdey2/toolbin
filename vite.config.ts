@@ -24,6 +24,7 @@ const generate: Plugin = {
 };
 
 export default defineConfig({
+  base: '/kitbox/',
   plugins: [generate],
   build: { rollupOptions: { input: pageInputs() } },
 });
