@@ -1,5 +1,5 @@
 import './styles/main.css';
-import { BRAND, FEATURES } from './config';
+import { BRAND, FEATURES, MONETIZATION, type ConsentChoice } from './config';
 import { h, clear, formatBytes } from './lib/dom';
 import { searchTools, suggestToolsForFile } from './search';
 import { toolUrl, categoryById } from './catalog';
@@ -144,3 +144,37 @@ if (FEATURES.offlineSupport && 'serviceWorker' in navigator && import.meta.env.P
   });
 }
 void BRAND;
+
+// ---------- Consent for ad / affiliate placeholders ----------
+function applyConsent(choice: ConsentChoice | null) {
+  if (choice === 'all' || choice === 'none') document.documentElement.dataset.consent = choice;
+  else delete document.documentElement.dataset.consent;
+  const banner = document.querySelector<HTMLElement>('[data-consent-banner]');
+  if (banner) banner.hidden = !!choice || !FEATURES.requireConsent;
+  if (choice === 'all' && MONETIZATION.adsenseClient) {
+    const src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(MONETIZATION.adsenseClient)}`;
+    if (!document.querySelector(`script[src="${src}"]`)) {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.crossOrigin = 'anonymous';
+      document.head.append(s);
+    }
+  }
+}
+
+try {
+  const stored = FEATURES.requireConsent ? (localStorage.getItem(MONETIZATION.consentStorageKey) as ConsentChoice | null) : 'all';
+  applyConsent(stored === 'all' || stored === 'none' ? stored : null);
+} catch {
+  applyConsent(FEATURES.requireConsent ? null : 'all');
+}
+
+document.querySelectorAll<HTMLButtonElement>('[data-consent-choice]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const choice = btn.dataset.consentChoice as ConsentChoice;
+    if (choice !== 'all' && choice !== 'none') return;
+    try { localStorage.setItem(MONETIZATION.consentStorageKey, choice); } catch { /* ignore */ }
+    applyConsent(choice);
+  });
+});

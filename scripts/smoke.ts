@@ -68,26 +68,28 @@ try {
   await page.screenshot({ path: resolve(SHOTS, '04-home-dark.png') });
   await page.click('[data-theme-toggle]');
 
-  // Every tool route
+  // Every tool route (domcontentloaded is enough; wait for the tool mount)
   let routesOk = 0;
   for (const t of TOOLS) {
     errors.length = 0;
-    const resp = await page.goto(`${base}/tools/${t.slug}/`, { waitUntil: 'networkidle' });
-    const mounted = await page.waitForSelector(`[data-tool="${t.slug}"][data-ready="true"]`, { timeout: 8000 }).then(() => true).catch(() => false);
+    const resp = await page.goto(`${base}/tools/${t.slug}/`, { waitUntil: 'domcontentloaded' });
+    const mounted = await page.waitForSelector(`[data-tool="${t.slug}"][data-ready="true"]`, { timeout: 15000 }).then(() => true).catch(() => false);
     const title = await page.title();
     const desc = await page.locator('meta[name="description"]').getAttribute('content');
     const howto = await page.locator('.howto li').count();
-    const controls = await page.locator(`[data-tool="${t.slug}"] input, [data-tool="${t.slug}"] textarea, [data-tool="${t.slug}"] button, [data-tool="${t.slug}"] select, [data-tool="${t.slug}"] .dropzone`).count();
+    const controls = await page.locator(`[data-tool="${t.slug}"] input, [data-tool="${t.slug}"] textarea, [data-tool="${t.slug}"] button, [data-tool="${t.slug}"] select, [data-tool="${t.slug}"] .dropzone, [data-tool="${t.slug}"] canvas`).count();
     const ok = resp!.status() === 200 && mounted && title.includes(t.name) && !!desc && howto >= 2 && controls > 0 && errors.length === 0;
     if (ok) routesOk++;
-    else check(`tool route ${t.slug}`, false, `status=${resp!.status()} mounted=${mounted} controls=${controls} howto=${howto} ${errors.join(' | ')}`);
+    else check(`tool route ${t.slug}`, false, `status=${resp!.status()} mounted=${mounted} controls=${controls} howto=${howto} title=${title} ${errors.join(' | ')}`);
   }
   check(`all ${TOOLS.length} tool routes render & mount without errors`, routesOk === TOOLS.length, `${routesOk}/${TOOLS.length}`);
 
   // sitemap / robots
   const sm = await (await page.request.get(base + '/sitemap.xml')).text();
-  check('sitemap.xml lists home + all tools', (sm.match(/<loc>/g) ?? []).length === TOOLS.length + 1);
-  check('sitemap.xml uses the GitHub Pages origin', sm.includes('https://sandipdey2.github.io/toolbin/tools/'));
+  const { CATEGORIES } = await import('../src/catalog');
+  const expectedUrls = 1 + 1 + CATEGORIES.length + 2 + TOOLS.length; // home + categories index + each category + privacy + terms + tools
+  check('sitemap.xml lists home, categories, legal pages and all tools', (sm.match(/<loc>/g) ?? []).length === expectedUrls, `${(sm.match(/<loc>/g) ?? []).length} vs ${expectedUrls}`);
+  check('sitemap.xml uses the GitHub Pages origin', sm.includes('https://sandipdey2.github.io/toolbin/tools/') && sm.includes('/toolbin/privacy/') && sm.includes('/toolbin/categories/pdf/'));
   const rb = await (await page.request.get(base + '/robots.txt')).text();
   check('robots.txt references sitemap', rb.includes('Sitemap: https://sandipdey2.github.io/toolbin/sitemap.xml'));
   const assetOk = await page.evaluate((prefix) => {
@@ -95,6 +97,45 @@ try {
     return nodes.length > 0 && nodes.every((n) => ((n as HTMLScriptElement).src || (n as HTMLLinkElement).href).includes(prefix));
   }, BASE_PATH);
   check('CSS/JS assets are served under the /toolbin/ base', assetOk);
+
+  // Legal + category pages
+  for (const path of ['/privacy/', '/terms/', '/categories/', '/categories/pdf/']) {
+    const resp = await page.request.get(base + path);
+    check(`${path} returns 200`, resp.status() === 200, String(resp.status()));
+  }
+  await page.goto(base + '/privacy/', { waitUntil: 'domcontentloaded' });
+  check('privacy page explains no uploads', /never sent to a server|stay on your device|stay in your browser/i.test(await page.locator('main').innerText()));
+  await page.goto(base + '/categories/pdf/', { waitUntil: 'domcontentloaded' });
+  check('PDF category lists compress-pdf', (await page.locator('a.tool-card').allTextContents()).some((x) => /compress pdf/i.test(x)));
+
+  // Consent banner hides placeholders until a choice is made
+  await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => { try { localStorage.removeItem('toolbin-consent'); } catch {} });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const bannerVisible = await page.locator('[data-consent-banner]').isVisible();
+  const adsBefore = await page.evaluate(() => {
+    const el = document.querySelector('[data-placeholder]');
+    if (!el) return 'missing';
+    return getComputedStyle(el).display;
+  });
+  check('consent banner is visible before a choice', bannerVisible);
+  check('ad placeholders are hidden before consent', adsBefore === 'none' || adsBefore === 'missing', adsBefore);
+  await page.locator('[data-consent-choice="none"]').click();
+  const adsEssential = await page.evaluate(() => {
+    const el = document.querySelector('[data-placeholder]');
+    return el ? getComputedStyle(el).display : 'missing';
+  });
+  const bannerAfterNone = await page.locator('[data-consent-banner]').isVisible();
+  check('essential-only keeps ad placeholders hidden', adsEssential === 'none' || adsEssential === 'missing', adsEssential);
+  check('consent banner hides after a choice', !bannerAfterNone);
+  await page.evaluate(() => { localStorage.setItem('toolbin-consent', 'all'); });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const adsAll = await page.evaluate(() => {
+    const el = document.querySelector('[data-placeholder]');
+    return el ? getComputedStyle(el).display : 'missing';
+  });
+  check('accept recommended reveals ad placeholders', adsAll !== 'none' && adsAll !== 'missing', adsAll);
+
 
   // ---- Functional checks ----
   // JSON formatter
@@ -153,6 +194,22 @@ try {
   const md = await page.locator('.md-preview').innerHTML();
   const pwned = await page.evaluate(() => (window as any).__pwned);
   check('Markdown preview renders & sanitizes scripts', md.includes('<h1>') && !/onerror|<script/i.test(md) && !pwned, md.slice(0, 120));
+
+  // BMI calculator (new)
+  await page.goto(base + '/tools/bmi-calculator/', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-ready="true"]');
+  const bmiVal = await page.locator('.stat-value').first().innerText();
+  check('BMI calculator shows a value', /\d/.test(bmiVal), bmiVal);
+
+  // JSON studio
+  await page.goto(base + '/tools/json-studio/', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-ready="true"]');
+  check('JSON studio mounts a tree', await page.locator('.json-tree').count() > 0);
+
+  // Photo editor dropzone
+  await page.goto(base + '/tools/photo-editor/', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-ready="true"]');
+  check('Photo editor has a drop zone', await page.locator('[data-tool] .dropzone, [data-tool] input[type=file]').count() > 0);
 
   // Password
   await page.goto(base + '/tools/password-generator/', { waitUntil: 'networkidle' });

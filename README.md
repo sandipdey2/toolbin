@@ -1,6 +1,6 @@
 # Toolbin — private, browser-only online tools
 
-Toolbin is a static website of free online tools (images, PDF, data, developer, text, design, utilities, security).
+Toolbin is a static website of free online tools (images, PDF, data, developer, text, design, utilities, security, video, calculators, SEO).
 Every tool runs **locally in the browser**: no uploads, no account, no server-side processing.
 
 > **Brand:** the name lives in one place, `BRAND.name` in [`src/config.ts`](src/config.ts). Change it there and rebuild;
@@ -13,8 +13,8 @@ Every tool runs **locally in the browser**: no uploads, no account, no server-si
 
 - [Vite](https://vitejs.dev/) + vanilla TypeScript (no UI framework)
 - Static multi-page output: the home page and every tool page are pre-rendered HTML (title, meta description, how-to, JSON-LD), so they are crawlable without JavaScript
-- Client-side libraries: `pdf-lib` (PDF), `qrcode` (QR codes), `marked` + `dompurify` (Markdown preview with sanitizing)
-- Canvas API for images, Web Crypto for hashes / UUIDs / passwords
+- Client-side libraries: `pdf-lib` (PDF write), `pdfjs-dist` (PDF render / text), `qrcode`, `marked` + `dompurify`, `gifenc` (video to GIF), `js-yaml`
+- Canvas API for images, Web Crypto for hashes / HMAC / AES-GCM / UUIDs / passwords / TOTP
 
 ## Run locally
 
@@ -32,14 +32,15 @@ npm run smoke      # headless Chrome check: every route renders + functional che
 ```
 src/
   config.ts          brand + feature flags (ads / affiliate placeholders, offline)
-  catalog.ts         tool & category metadata (names, SEO text, how-to, accepted file types)
+  catalog.ts         launch tool metadata + re-exports TOOLS
+  catalog-more.ts    additional tool metadata for the full-build set
   main.ts            shared client code: theme, search, home "drop anything", tool mounting, service worker
   search.ts          search ranking + file-type → tool suggestions
   lib/               pure logic (text, data, encoding, diff, color, units, finance, password) + DOM/image/PDF helpers
   tools/             tool UIs, one module per category, lazy-loaded per page
   styles/main.css    design tokens, light/dark themes, responsive layout
 scripts/
-  html.ts            HTML templates for home, tool pages, 404, sitemap, robots
+  html.ts            HTML templates for home, tool, category, privacy, terms, 404, sitemap, robots
   generate-pages.ts  writes the generated HTML (git-ignored) before dev/build
   smoke.ts           headless smoke test
 tests/lib.test.ts    unit tests
@@ -56,12 +57,30 @@ public/              favicon, service worker (offline cache), generated sitemap.
 ## Monetization placeholders
 
 `FEATURES.showAdSlots` and `FEATURES.showAffiliateBox` in `src/config.ts` turn the clearly labelled placeholder
-ad slots and the per-category recommendation box on or off. No real ad or affiliate code is included.
+ad slots and the per-category recommendation box on or off. `FEATURES.requireConsent` shows a banner first;
+placeholders stay hidden until the visitor chooses **Accept recommended**. `MONETIZATION.adsenseClient` is empty
+on purpose — do not invent a publisher ID. A real AdSense script would load only after consent and only if that
+value is later set.
 
-## Tools (launch)
+## Tools (this build)
 
-35 tools across 8 categories: Images (compress, convert, resize), PDF (merge, split, compress-basic, images to PDF),
-Data (JSON formatter/validator, CSV→JSON, JSON→CSV), Developer (regex tester, diff checker, Base64, URL encode/decode,
-UUID, SHA hash, timestamp converter, JWT decoder, HTML entities, number base converter), Text (word counter, case converter,
-remove duplicate lines, sort lines, text cleaner, find & replace, Markdown preview), Design (color picker/converter,
-gradient generator), Utilities (QR code, unit converter, aspect ratio, compound interest, percentage), Security (password generator).
+This pass ships **148** client-side tools (launch 35 + 113). Pages: home, per-tool SEO pages, category index and
+per-category pages, privacy, terms, sitemap and robots.
+
+**Heavier tools:** Photo Editor, PDF Editor, CSV Studio, JSON Studio, Video to GIF, Video Thumbnail.
+**PDF compression:** Auto mode tries a structural rewrite and a raster (JPEG pages) rebuild, then keeps the smaller file.
+Raster mode makes text unselectable; the UI says so. Structural-only is still available and often saves little (~3%)
+on already-compressed PDFs.
+
+### Inventory by category
+
+See `src/catalog.ts` and `src/catalog-more.ts` for the full list. Categories: Images, PDF, Data, Developer, Text,
+Design, Utilities, Security, Video, Calculators, SEO.
+
+### Still planned (500+ phase)
+
+- More specialist tools (audio, fonts, batch zip, OCR, code playgrounds, additional converters) to grow past 150 toward 500+.
+- Deeper photo/PDF editors (layers, annotations, form fill, digital signatures) still in the browser if feasible.
+- Real AdSense / affiliate IDs only when Sandip provides them (keep them in `src/config.ts`).
+- Optional better raster PDF compression experiments (custom JPEG/WebP pipelines) if auto/raster savings need another jump.
+- Broader translations and more per-tool FAQs.

@@ -1,5 +1,5 @@
-import { h, dropZone, button, field, select, statusBox, downloadBlob, formatBytes, baseName, clear } from '../lib/dom';
-import { mergePdfs, loadPdf, parsePageRanges, extractPages, compressPdfBasic, imagesToPdf, zipStore, type PageSize } from '../lib/pdf';
+import { h, dropZone, button, field, select, checkbox, statusBox, downloadBlob, formatBytes, baseName, clear } from '../lib/dom';
+import { mergePdfs, loadPdf, parsePageRanges, extractPages, compressPdfBasic, compressPdfRaster, compressPdfAuto, imagesToPdf, zipStore, type PageSize } from '../lib/pdf';
 
 interface Item { file: File }
 
@@ -91,6 +91,12 @@ export function compressPdf(root: HTMLElement) {
   const st = statusBox();
   const info = h('p', { class: 'muted' });
   const result = h('div', {});
+  const mode = select([['auto', 'Auto (pick the smaller result)'], ['raster', 'Recompress pages as JPEG (best for scans)'], ['structural', 'Structural rewrite only']], 'auto');
+  const quality = h('input', { type: 'range', min: 30, max: 92, value: 62, class: 'range' });
+  const qLabel = h('span', { class: 'muted' }, '62%');
+  quality.addEventListener('input', () => (qLabel.textContent = `${quality.value}%`));
+  const scale = select([['1', '72 DPI (small)'], ['1.39', '100 DPI'], ['1.67', '120 DPI'], ['2.08', '150 DPI'], ['2.78', '200 DPI']], '1.67');
+  const gray = checkbox('Grayscale');
   const zone = dropZone({
     accept: 'application/pdf,.pdf', label: 'Drop a PDF here or click to browse',
     onFiles: async (f) => {
@@ -109,21 +115,38 @@ export function compressPdf(root: HTMLElement) {
     if (!file) return st.set('Please choose a PDF first.', 'error');
     st.set('Compressing…');
     try {
-      const out = await compressPdfBasic(file);
+      const opts = { quality: +quality.value / 100, scale: +scale.value, grayscale: gray.input.checked };
+      let out: Uint8Array;
+      let note = '';
+      if (mode.value === 'structural') {
+        out = await compressPdfBasic(file);
+        note = 'Structural rewrite (metadata stripped, object streams compressed).';
+      } else if (mode.value === 'raster') {
+        out = await compressPdfRaster(file, opts, (d, t) => st.set(`Rendering page ${d} of ${t}…`));
+        note = 'Pages were redrawn as JPEG. Text is no longer selectable.';
+      } else {
+        const auto = await compressPdfAuto(file, opts, (m) => st.set(m));
+        out = auto.bytes;
+        note = auto.method === 'raster' ? 'Auto chose JPEG recompression (smaller than a structural rewrite). Text is no longer selectable.' : 'Auto kept the structural rewrite because it was smaller.';
+      }
       const smaller = out.length < file.size;
-      const chosen = smaller ? out : new Uint8Array(await file.arrayBuffer());
       const pct = Math.round((1 - out.length / file.size) * 100);
       result.replaceChildren(
-        h('p', {}, `Original: ${formatBytes(file.size)} → Rewritten: ${formatBytes(out.length)} ${smaller ? `(${pct}% smaller)` : '(no reduction)'}`),
-        button('Download PDF', () => downloadBlob(chosen, `${baseName(file!.name)}-compressed.pdf`, 'application/pdf'), 'primary'),
+        h('p', {}, `Original: ${formatBytes(file.size)} → Result: ${formatBytes(out.length)} ${smaller ? `(${pct}% smaller)` : '(no reduction)'}`),
+        h('p', { class: 'muted small' }, note),
+        button('Download PDF', () => downloadBlob(out, `${baseName(file!.name)}-compressed.pdf`, 'application/pdf'), 'primary'),
       );
-      st.set(smaller ? 'Done.' : 'This PDF could not be reduced with the basic method, so the original is kept.', smaller ? 'ok' : 'info');
+      st.set(smaller ? 'Done.' : 'The file could not be reduced with these settings. Try a lower JPEG quality or a lower DPI.', smaller ? 'ok' : 'info');
     } catch (e) {
       st.set((e as Error).message, 'error');
     }
   }, 'primary');
-  root.append(zone, info, h('div', { class: 'btn-row' }, run), st.el, result,
-    h('p', { class: 'muted small' }, 'Basic compression rewrites the PDF structure with compressed object streams and removes metadata. PDFs that are mostly scanned images will not shrink much.'));
+  root.append(
+    zone, info,
+    h('div', { class: 'controls' }, field('Mode', mode), h('div', { class: 'field' }, h('label', {}, 'JPEG quality ', qLabel), quality), field('Resolution', scale), h('div', { class: 'field' }, gray.wrap)),
+    h('div', { class: 'btn-row' }, run), st.el, result,
+    h('p', { class: 'muted small' }, 'Structural mode only rewrites the file. For scanned or photo-heavy PDFs, choose "Recompress pages as JPEG" or Auto — this redraws each page as an image and can shrink files much more, at the cost of selectable text.'),
+  );
 }
 
 export function imagesToPdfTool(root: HTMLElement) {

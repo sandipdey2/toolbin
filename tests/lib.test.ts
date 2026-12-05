@@ -12,15 +12,31 @@ import { searchTools, suggestToolsForFile } from '../src/search';
 import { TOOLS, toolUrl, toolPath } from '../src/catalog';
 import { BASE_PATH, hrefPath, absUrl } from '../src/config';
 import { TOOL_LOADERS } from '../src/tools';
+import { slugify, rot13, toMorse, fromMorse, extractEmails, markdownTable, listCompare } from '../src/lib/text-extra';
+import { flattenObject, unflattenObject, transposeRows, mergeJson, rowsToCsv } from '../src/lib/data';
+import { bmi, lcm, toRoman, fromRoman, numberToWords, eanChecksum, tip } from '../src/lib/calc';
+import { yamlToJson, jsonToYaml } from '../src/lib/yaml-xml';
+import { md5 } from '../src/lib/md5';
+import { crc32, nanoid } from '../src/lib/crypto-extra';
+import { minifyCss, jsonToTypes } from '../src/lib/minify';
+import { metaTags, utmUrl, keywordDensity } from '../src/lib/seo';
+import { harmony } from '../src/lib/color-extra';
+import { daysBetween, isoWeek } from '../src/lib/dates';
+import { cronExplain } from '../src/lib/lookups';
+import { gcd } from '../src/lib/units';
 
 describe('catalog', () => {
-  it('has 35 tools, each with a loader, unique slugs and how-to steps', () => {
-    expect(TOOLS.length).toBe(35);
-    expect(new Set(TOOLS.map((t) => t.slug)).size).toBe(35);
+  it('has a unique slug, loader, keywords and how-to steps for every tool', () => {
+    expect(TOOLS.length).toBeGreaterThanOrEqual(140);
+    expect(new Set(TOOLS.map((t) => t.slug)).size).toBe(TOOLS.length);
     for (const t of TOOLS) {
       expect(TOOL_LOADERS[t.slug], t.slug).toBeTypeOf('function');
       expect(t.howTo.length).toBeGreaterThan(1);
+      expect(t.keywords.length, t.slug).toBeGreaterThan(0);
+      expect(t.description.length, t.slug).toBeGreaterThan(20);
     }
+    const must = ['photo-editor', 'pdf-editor', 'csv-studio', 'json-studio', 'video-to-gif', 'compress-pdf'];
+    for (const slug of must) expect(TOOLS.some((t) => t.slug === slug), slug).toBe(true);
   });
   it('builds GitHub Pages subpath hrefs and absolute URLs', () => {
     expect(BASE_PATH).toBe('/toolbin');
@@ -160,6 +176,63 @@ describe('pdf helpers & search', () => {
     expect(searchTools('json')[0].slug).toBe('json-formatter');
     const s = suggestToolsForFile('photo.png', 'image/png').map((t) => t.slug);
     expect(s).toContain('image-compress');
-    expect(s[s.length - 1]).toBe('hash-sha256');
+    expect(s).toContain('hash-sha256');
+  });
+});
+
+
+describe('expanded helpers', () => {
+  it('slugify, rot13 and morse round-trip', () => {
+    expect(slugify('Hello, Toolbin!')).toBe('hello-toolbin');
+    expect(rot13(rot13('Hello'))).toBe('Hello');
+    expect(fromMorse(toMorse('HI')).replace(/\s+/g, '').toUpperCase()).toBe('HI');
+    expect(extractEmails('mail me at ada@example.com please')).toEqual(['ada@example.com']);
+    expect(markdownTable('A,B\n1,2')).toContain('| A | B |');
+    const cmp = listCompare('a\nb\n', 'b\nc\n');
+    expect(cmp.onlyA).toEqual(['a']);
+    expect(cmp.onlyB).toEqual(['c']);
+    expect(cmp.both).toEqual(['b']);
+  });
+
+  it('flattens, transposes and merges data', () => {
+    const flat = flattenObject({ user: { name: 'Ada' } });
+    expect(flat).toEqual({ 'user.name': 'Ada' });
+    expect(unflattenObject(flat)).toEqual({ user: { name: 'Ada' } });
+    expect(transposeRows([['A', 'B'], ['1', '2']])).toEqual([['A', '1'], ['B', '2']]);
+    expect(mergeJson({ a: 1, k: { x: 1 } }, { b: 2, k: { y: 2 } })).toEqual({ a: 1, k: { x: 1, y: 2 }, b: 2 });
+    expect(rowsToCsv([['A', 'B'], ['1', 'x,y']])).toContain('"x,y"');
+  });
+
+  it('calculators, roman numerals and EAN check digits', () => {
+    expect(bmi(70, 175).value).toBeCloseTo(22.86, 1);
+    expect(tip(100, 10, 2).perPerson).toBeCloseTo(55, 6);
+    expect(lcm(12, 18)).toBe(36);
+    expect(gcd(24, 36)).toBe(12);
+    expect(toRoman(2026)).toBe('MMXXVI');
+    expect(fromRoman('MMXXVI')).toBe(2026);
+    expect(numberToWords(21).toLowerCase()).toContain('twenty');
+    expect(eanChecksum('5901234123457').valid).toBe(true);
+    expect(eanChecksum('590123412345').checksum).toBe('7');
+  });
+
+  it('yaml, hashes, minify, seo and dates', () => {
+    const json = yamlToJson('name: Ada\n');
+    expect(JSON.parse(json)).toEqual({ name: 'Ada' });
+    expect(jsonToYaml('{"name":"Ada"}')).toMatch(/name:/);
+    expect(md5('hello')).toBe('5d41402abc4b2a76b9719d911017c592');
+    expect(crc32('hello')).toMatch(/^[0-9a-f]{8}$/i);
+    expect(nanoid(12)).toHaveLength(12);
+    expect(minifyCss('a { color: #000; }')).toMatch(/a\{color:#000\}/);
+    expect(jsonToTypes('Root', { n: 1, ok: true })).toMatch(/interface Root/);
+    expect(metaTags({ title: 'T', description: 'D' })).toContain('og:title');
+    expect(utmUrl('https://example.com/', { source: 'news', medium: 'email' })).toContain('utm_source=news');
+    expect(keywordDensity('toolbin toolbin tools', 3)[0].word).toBe('toolbin');
+    const c = parseHex('#5b4bff')!;
+    expect(harmony(c).complementary).toMatch(/^#/);
+    const a = new Date(2026, 0, 1);
+    const b = new Date(2026, 0, 11);
+    expect(daysBetween(a, b)).toBe(10);
+    expect(isoWeek(new Date('2026-12-05T00:00:00Z')).week).toBeGreaterThan(0);
+    expect(cronExplain('0 9 * * 1-5').toLowerCase()).toMatch(/weekday|monday|hour|9/);
   });
 });

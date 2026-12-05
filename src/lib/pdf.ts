@@ -149,3 +149,154 @@ export function zipStore(files: { name: string; data: Uint8Array }[]): Blob {
   const end = new Uint8Array([0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(offset), ...u16(0)]);
   return new Blob([...parts, ...central, end] as BlobPart[], { type: 'application/zip' });
 }
+
+
+function normRotation(n: number): 0 | 90 | 180 | 270 {
+  const a = ((Math.round(n / 90) * 90) % 360 + 360) % 360;
+  return (a === 90 || a === 180 || a === 270 ? a : 0) as 0 | 90 | 180 | 270;
+}
+
+export async function rotatePdfPages(file: Blob, amount: 90 | 180 | 270, indices?: number[]): Promise<Uint8Array> {
+  const { degrees: deg } = await loadPdfLib();
+  const src = await loadPdf(file);
+  const pages = src.getPages();
+  const set = indices ? new Set(indices) : null;
+  for (let i = 0; i < pages.length; i++) {
+    if (set && !set.has(i)) continue;
+    const current = pages[i].getRotation().angle;
+    pages[i].setRotation(deg(normRotation(current + amount)));
+  }
+  return src.save({ useObjectStreams: true });
+}
+
+export async function deletePdfPages(file: Blob, indices: number[]): Promise<Uint8Array> {
+  const src = await loadPdf(file);
+  const keep = src.getPageIndices().filter((i) => !indices.includes(i));
+  if (!keep.length) throw new Error('A PDF must keep at least one page.');
+  return extractPages(file, keep);
+}
+
+export async function reorderPdfPages(file: Blob, order: number[]): Promise<Uint8Array> {
+  return extractPages(file, order);
+}
+
+export async function watermarkPdf(
+  file: Blob,
+  text: string,
+  opts: { opacity?: number; fontSize?: number; rotate?: number; color?: [number, number, number] } = {},
+): Promise<Uint8Array> {
+  const { rgb, StandardFonts, degrees: deg } = await loadPdfLib();
+  const src = await loadPdf(file);
+  const font = await src.embedFont(StandardFonts.HelveticaBold);
+  const color = rgb(...(opts.color ?? [0.6, 0.6, 0.6]));
+  const angle = opts.rotate ?? -35;
+  const opacity = opts.opacity ?? 0.28;
+  for (const page of src.getPages()) {
+    const { width, height } = page.getSize();
+    const fontSize = opts.fontSize ?? Math.max(24, Math.min(width, height) / 8);
+    const tw = font.widthOfTextAtSize(text, fontSize);
+    page.drawText(text, {
+      x: (width - tw) / 2,
+      y: height / 2,
+      size: fontSize,
+      font,
+      color,
+      opacity,
+      rotate: deg(angle),
+    });
+  }
+  return src.save({ useObjectStreams: true });
+}
+
+export async function addPageNumbers(
+  file: Blob,
+  opts: { format?: string; fontSize?: number; position?: 'bottom-center' | 'bottom-right' | 'bottom-left' | 'top-center' } = {},
+): Promise<Uint8Array> {
+  const { StandardFonts, rgb } = await loadPdfLib();
+  const src = await loadPdf(file);
+  const font = await src.embedFont(StandardFonts.Helvetica);
+  const total = src.getPageCount();
+  const fontSize = opts.fontSize ?? 10;
+  const position = opts.position ?? 'bottom-center';
+  const format = opts.format ?? 'Page {n} of {total}';
+  src.getPages().forEach((page, i) => {
+    const label = format.replace(/\{n\}/g, String(i + 1)).replace(/\{total\}/g, String(total));
+    const { width, height } = page.getSize();
+    const tw = font.widthOfTextAtSize(label, fontSize);
+    const margin = 24;
+    let x = (width - tw) / 2;
+    let y = margin;
+    if (position === 'bottom-right') x = width - tw - margin;
+    if (position === 'bottom-left') x = margin;
+    if (position === 'top-center') y = height - margin - fontSize;
+    page.drawText(label, { x, y, size: fontSize, font, color: rgb(0.2, 0.2, 0.2) });
+  });
+  return src.save({ useObjectStreams: true });
+}
+
+export async function readPdfInfo(file: Blob) {
+  const src = await loadPdf(file);
+  const pages = src.getPages().map((p, i) => {
+    const { width, height } = p.getSize();
+    return { page: i + 1, width: Math.round(width * 10) / 10, height: Math.round(height * 10) / 10, rotation: p.getRotation().angle };
+  });
+  return {
+    pageCount: src.getPageCount(),
+    title: src.getTitle() || '',
+    author: src.getAuthor() || '',
+    subject: src.getSubject() || '',
+    creator: src.getCreator() || '',
+    producer: src.getProducer() || '',
+    pages,
+    bytes: file.size,
+  };
+}
+
+export async function setPdfMetadata(file: Blob, meta: { title?: string; author?: string; subject?: string }) {
+  const src = await loadPdf(file);
+  if (meta.title !== undefined) src.setTitle(meta.title);
+  if (meta.author !== undefined) src.setAuthor(meta.author);
+  if (meta.subject !== undefined) src.setSubject(meta.subject);
+  return src.save({ useObjectStreams: true });
+}
+
+export type RasterOpts = { quality: number; scale: number; grayscale?: boolean };
+
+/** Rebuild the PDF by rendering each page to JPEG. Effective on scanned / image-heavy PDFs. */
+export async function compressPdfRaster(file: Blob, opts: RasterOpts, onProgress?: (done: number, total: number) => void): Promise<Uint8Array> {
+  const { PDFDocument } = await loadPdfLib();
+  const { openPdfJs, renderPdfPage, closePdfJs } = await import('./pdfjs');
+  const data = new Uint8Array(await file.arrayBuffer());
+  const src = await openPdfJs(data);
+  const out = await PDFDocument.create();
+  const total = src.numPages;
+  for (let i = 1; i <= total; i++) {
+    const canvas = await renderPdfPage(src, i, { scale: opts.scale, grayscale: opts.grayscale });
+    const blob: Blob = await new Promise((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode a page as JPEG.'))), 'image/jpeg', opts.quality),
+    );
+    const img = await out.embedJpg(await blob.arrayBuffer());
+    // Keep visual size in PDF points: canvas is CSS pixels at 72 DPI * scale, so page size = canvas / scale.
+    const pw = canvas.width / opts.scale;
+    const ph = canvas.height / opts.scale;
+    const page = out.addPage([pw, ph]);
+    page.drawImage(img, { x: 0, y: 0, width: pw, height: ph });
+    onProgress?.(i, total);
+  }
+  await closePdfJs(src);
+  return out.save({ useObjectStreams: true });
+}
+
+export async function compressPdfAuto(
+  file: Blob,
+  opts: RasterOpts,
+  onProgress?: (msg: string) => void,
+): Promise<{ bytes: Uint8Array; method: 'structural' | 'raster'; original: number }> {
+  onProgress?.('Rewriting structure…');
+  const structural = await compressPdfBasic(file);
+  onProgress?.('Recompressing pages as images…');
+  const raster = await compressPdfRaster(file, opts, (d, t) => onProgress?.(`Rendering page ${d} of ${t}…`));
+  const method = raster.length < structural.length ? 'raster' : 'structural';
+  const bytes = method === 'raster' ? raster : structural;
+  return { bytes, method, original: file.size };
+}

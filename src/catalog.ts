@@ -1,5 +1,6 @@
 /** Tool & category metadata (no DOM code here, so Node scripts can import it). */
 import { BRAND, hrefPath } from './config';
+import { MORE_TOOLS } from './catalog-more';
 
 export type CategoryId =
   | 'images'
@@ -9,7 +10,10 @@ export type CategoryId =
   | 'text'
   | 'design'
   | 'utilities'
-  | 'security';
+  | 'security'
+  | 'video'
+  | 'calculators'
+  | 'seo';
 
 export interface Category {
   id: CategoryId;
@@ -39,17 +43,20 @@ const svg = (d: string) =>
   `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 export const CATEGORIES: Category[] = [
-  { id: 'images', name: 'Images', blurb: 'Compress, convert and resize photos', hue: 200, icon: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>') },
-  { id: 'pdf', name: 'PDF', blurb: 'Merge, split and build PDF files', hue: 5, icon: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>') },
-  { id: 'data', name: 'Data', blurb: 'Format and convert JSON and CSV', hue: 150, icon: svg('<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>') },
-  { id: 'developer', name: 'Developer', blurb: 'Regex, diffs, encoding, hashes', hue: 265, icon: svg('<path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m14 5-4 14"/>') },
-  { id: 'text', name: 'Text', blurb: 'Count, clean, sort and preview text', hue: 35, icon: svg('<path d="M4 6h16M4 12h10M4 18h13"/>') },
-  { id: 'design', name: 'Design', blurb: 'Colors and gradients', hue: 320, icon: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>') },
-  { id: 'utilities', name: 'Utilities', blurb: 'QR codes, units, ratios, interest', hue: 180, icon: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7"/>') },
-  { id: 'security', name: 'Security', blurb: 'Strong random passwords', hue: 110, icon: svg('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>') },
+  { id: 'images', name: 'Images', blurb: 'Edit, compress, convert and resize photos', hue: 200, icon: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>') },
+  { id: 'pdf', name: 'PDF', blurb: 'Edit, compress, merge and convert PDFs', hue: 5, icon: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>') },
+  { id: 'data', name: 'Data', blurb: 'JSON, CSV, YAML and spreadsheet studios', hue: 150, icon: svg('<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>') },
+  { id: 'developer', name: 'Developer', blurb: 'Regex, hashes, encoders and formatters', hue: 265, icon: svg('<path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m14 5-4 14"/>') },
+  { id: 'text', name: 'Text', blurb: 'Count, clean, generate and transform text', hue: 35, icon: svg('<path d="M4 6h16M4 12h10M4 18h13"/>') },
+  { id: 'design', name: 'Design', blurb: 'Colors, palettes and CSS generators', hue: 320, icon: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>') },
+  { id: 'utilities', name: 'Utilities', blurb: 'QR codes, units, dates and converters', hue: 180, icon: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7"/>') },
+  { id: 'security', name: 'Security', blurb: 'Passwords, TOTP and encryption helpers', hue: 110, icon: svg('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>') },
+  { id: 'video', name: 'Video', blurb: 'Turn clips into GIFs and stills', hue: 345, icon: svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m10 9 6 3-6 3z"/>') },
+  { id: 'calculators', name: 'Calculators', blurb: 'Finance, health, math and stats', hue: 85, icon: svg('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h2m4 0h2M8 16h2m4 0h2"/>') },
+  { id: 'seo', name: 'SEO', blurb: 'Meta tags, sitemaps and link builders', hue: 220, icon: svg('<circle cx="11" cy="11" r="6"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/>') },
 ];
 
-export const TOOLS: ToolMeta[] = [
+const LAUNCH_TOOLS: ToolMeta[] = [
   // ---------------- Images ----------------
   {
     slug: 'image-compress', name: 'Compress Image', category: 'images',
@@ -482,6 +489,9 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
 ];
+
+
+export const TOOLS: ToolMeta[] = [...LAUNCH_TOOLS, ...MORE_TOOLS];
 
 export function toolBySlug(slug: string): ToolMeta | undefined {
   return TOOLS.find((t) => t.slug === slug);

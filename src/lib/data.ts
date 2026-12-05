@@ -114,10 +114,10 @@ export function csvToJson(text: string, opts: { delimiter?: string; header?: boo
   return JSON.stringify(objs, null, 2);
 }
 
-function flatten(obj: Record<string, unknown>, prefix = '', out: Record<string, unknown> = {}) {
+export function flattenObject(obj: Record<string, unknown>, prefix = '', out: Record<string, unknown> = {}) {
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
-    if (v && typeof v === 'object' && !Array.isArray(v)) flatten(v as Record<string, unknown>, key, out);
+    if (v && typeof v === 'object' && !Array.isArray(v)) flattenObject(v as Record<string, unknown>, key, out);
     else out[key] = Array.isArray(v) ? JSON.stringify(v) : v;
   }
   return out;
@@ -136,11 +136,47 @@ export function jsonToCsv(text: string, delimiter = ','): string {
   if (v && !Array.isArray(v) && typeof v === 'object') v = [v];
   if (!Array.isArray(v)) throw new Error('JSON must be an array of objects (or a single object).');
   const rows: Record<string, unknown>[] = v.map((item) =>
-    item && typeof item === 'object' && !Array.isArray(item) ? flatten(item as Record<string, unknown>) : { value: item },
+    item && typeof item === 'object' && !Array.isArray(item) ? flattenObject(item as Record<string, unknown>) : { value: item },
   );
   const cols: string[] = [];
   for (const row of rows) for (const k of Object.keys(row)) if (!cols.includes(k)) cols.push(k);
   const lines = [cols.map((c) => csvCell(c, delimiter)).join(delimiter)];
   for (const row of rows) lines.push(cols.map((c) => csvCell(row[c], delimiter)).join(delimiter));
   return lines.join('\n');
+}
+
+export function rowsToCsv(rows: string[][], delimiter = ','): string {
+  return rows.map((r) => r.map((c) => csvCell(c, delimiter)).join(delimiter)).join('\n');
+}
+
+export function unflattenObject(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) {
+    const parts = k.split('.');
+    let cur: Record<string, unknown> = out;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const p = parts[i];
+      if (!(p in cur) || typeof cur[p] !== 'object' || !cur[p]) cur[p] = {};
+      cur = cur[p] as Record<string, unknown>;
+    }
+    cur[parts[parts.length - 1]] = v;
+  }
+  return out;
+}
+
+export function transposeRows(rows: string[][]): string[][] {
+  const w = Math.max(0, ...rows.map((r) => r.length));
+  return Array.from({ length: w }, (_, c) => rows.map((r) => r[c] ?? ''));
+}
+
+export function mergeJson(a: unknown, b: unknown): unknown {
+  if (Array.isArray(a) && Array.isArray(b)) return [...a, ...b];
+  if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+    const out: Record<string, unknown> = { ...(a as Record<string, unknown>) };
+    for (const [k, v] of Object.entries(b as Record<string, unknown>)) {
+      out[k] = k in out ? mergeJson(out[k], v) : v;
+    }
+    return out;
+  }
+  return b;
 }

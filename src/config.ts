@@ -25,13 +25,23 @@ export const FEATURES = {
   showAffiliateBox: true,
   /** Register a service worker so previously visited pages work offline. */
   offlineSupport: true,
+  /** Ask for consent before showing ad/affiliate placeholders. */
+  requireConsent: true,
 } as const;
 
 export const MONETIZATION = {
   adSlotLabel: 'Advertisement',
   affiliateDisclosure:
     'Placeholder: partner recommendations will appear here. Sponsored links will be clearly disclosed.',
+  /**
+   * Leave empty until a real AdSense account is connected.
+   * Do not invent a publisher ID. When set, the client script is loaded only after consent.
+   */
+  adsenseClient: '',
+  consentStorageKey: 'toolbin-consent',
 } as const;
+
+export type ConsentChoice = 'all' | 'none';
 
 /** Site-relative path starting with /, e.g. '/' or '/tools/json-formatter/'. */
 export function sitePath(path = '/'): string {
